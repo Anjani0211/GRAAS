@@ -46,7 +46,8 @@ const nextConfig: NextConfig = {
     root: webRoot,
   },
   async rewrites() {
-    if (!onVercel || !proxyTarget) return [];
+    // Same-origin /api proxy for Vercel and for local UI → remote Render.
+    if (!proxyTarget) return [];
     return [
       {
         source: "/api/:path*",

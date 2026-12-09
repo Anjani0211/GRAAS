@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://graas-api.onrender.com/api/:path*"
+      "destination": "https://graas-api-bqe3.onrender.com/api/:path*"
     }
   ]
 }
