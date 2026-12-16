@@ -197,6 +197,15 @@ export default function ThreatGraphPage() {
   });
 
   const slice = focusedEntity ? entityQ.data : globalQ.data;
+  // Stable copy per fetch — react-force-graph mutates links, and a fresh object
+  // every render restarts the layout whenever unrelated state (e.g. selection) changes.
+  const fgData = useMemo(
+    () => ({
+      nodes: (slice?.nodes ?? []).map((n) => ({ ...n })),
+      links: (slice?.links ?? []).map((l) => ({ ...l })),
+    }),
+    [slice],
+  );
   const isLoading = focusedEntity ? entityQ.isLoading : globalQ.isLoading;
   const isError = focusedEntity ? entityQ.isError : globalQ.isError;
 
@@ -411,10 +420,7 @@ export default function ThreatGraphPage() {
                 {slice && !isLoading && slice.nodes.length > 0 && (
                   <ForceGraph2D
                     ref={fgRef as never}
-                    graphData={{
-                      nodes: slice.nodes.map((n) => ({ ...n })),
-                      links: slice.links.map((l) => ({ ...l })),
-                    }}
+                    graphData={fgData}
                     width={graphWidth}
                     height={520}
                     backgroundColor="#f8fafc"
