@@ -81,7 +81,7 @@ export function AdminHeader({ title }: { title: string }) {
         >
           <Menu className="size-5" />
         </Button>
-        <div className="min-w-0 shrink-0">
+        <div className="min-w-0 flex-1 md:flex-none">
           <p className="font-mono-technical text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
             Operations
           </p>
