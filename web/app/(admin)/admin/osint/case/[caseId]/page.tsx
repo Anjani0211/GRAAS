@@ -311,6 +311,37 @@ export default function OsintCaseWorkspacePage() {
     staleTime: 60_000,
   });
 
+  // react-force-graph mutates link.source/target into node objects. Build a stable
+  // copy once per fetch: rebuilding per render left links bound to stale node
+  // objects (every edge collapsed onto the centre) and restarted the simulation.
+  const forceGraphData = useMemo(() => {
+    const g = graphQuery.data;
+    if (!g) return { nodes: [], links: [] };
+    const ids = new Set(g.nodes.map((n) => n.id));
+    return {
+      nodes: g.nodes.map((n) => ({ ...n })),
+      links: g.links
+        .filter((l) => ids.has(String(l.source)) && ids.has(String(l.target)))
+        .map((l) => ({ ...l })),
+    };
+  }, [graphQuery.data]);
+
+  // Size the canvas to its box; without an explicit width it takes the full
+  // window width and pushes the page layout off-screen.
+  const graphBoxRef = useRef<HTMLDivElement>(null);
+  const graphFgRef = useRef<{ zoomToFit?: (ms?: number, padding?: number) => void } | null>(null);
+  const [graphWidth, setGraphWidth] = useState(0);
+  const hasGraphData = Boolean(graphQuery.data);
+  useEffect(() => {
+    const el = graphBoxRef.current;
+    if (!showGraph || !el) return;
+    const measure = () => setGraphWidth(Math.max(280, Math.floor(el.clientWidth)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showGraph, hasGraphData, selectedGraphNode]);
+
   const { data, isLoading, isError, error } = useOsintInvestigation(caseId);
   const caseData = data?.case;
   const inv: OsintInvestigationT | undefined = data?.investigation;
@@ -1435,12 +1466,12 @@ export default function OsintCaseWorkspacePage() {
       {/* ── Graph Correlation View ── */}
       <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><line x1="7" y1="11.5" x2="17" y2="6.5"/><line x1="7" y1="12.5" x2="17" y2="17.5"/></svg>
               Graph Correlation
             </CardTitle>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
@@ -1499,19 +1530,21 @@ export default function OsintCaseWorkspacePage() {
               )}
 
               {graphQuery.data && (
-                <div className="flex gap-4">
+                <div className="flex flex-col gap-4 lg:flex-row">
                   {/* Force graph canvas */}
-                  <div className="flex-1 rounded-xl border border-border bg-secondary/20 overflow-hidden" style={{ height: 480 }}>
+                  <div ref={graphBoxRef} className="min-w-0 flex-1 rounded-xl border border-border bg-secondary/20 overflow-hidden" style={{ height: 480 }}>
                     {graphQuery.data.fallback && (
                       <p className="px-3 py-1 text-[11px] text-amber-600 bg-amber-50 border-b border-amber-200">
                         Graph analysis in fallback mode — Neo4j not connected. Showing MongoDB entity data.
                       </p>
                     )}
+                    {graphWidth > 0 && (
                     <ForceGraph2D
-                      graphData={{
-                        nodes: graphQuery.data.nodes.map((n) => ({ ...n, __indexColor: n.id })),
-                        links: graphQuery.data.links,
-                      }}
+                      ref={graphFgRef as never}
+                      graphData={forceGraphData}
+                      nodeId="id"
+                      cooldownTicks={120}
+                      onEngineStop={() => graphFgRef.current?.zoomToFit?.(400, 40)}
                       nodeLabel="label"
                       nodeColor={(node: unknown) => {
                         const n = node as GraphNode;
@@ -1522,9 +1555,10 @@ export default function OsintCaseWorkspacePage() {
                       linkColor={() => "rgba(100,116,139,0.4)"}
                       onNodeClick={(node: unknown) => setSelectedGraphNode(node as GraphNode)}
                       backgroundColor="transparent"
-                      width={undefined}
-                      height={graphQuery.data.fallback ? 436 : 480}
+                      width={graphWidth}
+                      height={graphQuery.data.fallback ? 436 : 478}
                     />
+                    )}
                   </div>
 
                   {/* Selected node detail panel */}
